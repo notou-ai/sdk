@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1 (prepared, not published)
+
+`createVirentBotTracker` (and `createVirentBotProxy`, which uses it) gives up
+on the ingest request after 5 seconds instead of waiting for the platform's
+fetch limit. In Next.js proxies tracking runs in `waitUntil`, so a stalled
+request kept the invocation open. Set `timeoutMs` to change the limit.
+
 ## 0.3.0 (prepared, not published)
 
 Adds `createVirentAnalyticsProxy` to `@virent.app/sdk/next`: a catch-all route

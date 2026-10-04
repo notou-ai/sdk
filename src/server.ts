@@ -100,6 +100,8 @@ export interface VirentBotTrackerOptions {
 	endpoint?: string;
 	ipHashSalt?: string;
 	siteId?: string;
+	/** Ingest request timeout in milliseconds. Defaults to 5000. */
+	timeoutMs?: number;
 	/** Defaults to all eligible page requests; Virent classifies centrally. */
 	trackMode?: "ai-crawlers" | "all" | "bots";
 	trustedProxy?: "development" | "none" | "vercel";
@@ -345,6 +347,9 @@ export const createVirentBotTracker = (
 				"Content-Type": "application/json",
 			},
 			method: "POST",
+			// Tracking usually runs in waitUntil, which keeps the invocation open
+			// until this settles.
+			signal: AbortSignal.timeout(options.timeoutMs ?? 5000),
 		});
 
 		return parseTrackingResponse(response);

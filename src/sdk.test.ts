@@ -152,6 +152,38 @@ test("explicit bots mode skips browser-like human requests", async () => {
 	}
 });
 
+test("bot tracker gives up when the ingest endpoint stalls", async () => {
+	const originalFetch = globalThis.fetch;
+	globalThis.fetch = ((
+		_url: Parameters<typeof fetch>[0],
+		init?: Parameters<typeof fetch>[1]
+	) =>
+		new Promise((_resolve, reject) => {
+			init?.signal?.addEventListener("abort", () =>
+				reject(init.signal?.reason)
+			);
+		})) as unknown as typeof fetch;
+
+	try {
+		const tracker = createVirentBotTracker({
+			endpoint: "http://localhost:3000/v1/ingest/bot",
+			siteId: "site_123",
+			timeoutMs: 20,
+			writeKey: "vha_sk_test",
+		});
+
+		await expect(
+			tracker.trackRequest(
+				new Request("https://example.com/docs", {
+					headers: { accept: "text/html", "user-agent": "GPTBot/1.0" },
+				})
+			)
+		).rejects.toMatchObject({ name: "TimeoutError" });
+	} finally {
+		globalThis.fetch = originalFetch;
+	}
+});
+
 test("bot tracker sends crawler ingest payloads", async () => {
 	const originalFetch = globalThis.fetch;
 	const requests: Array<{

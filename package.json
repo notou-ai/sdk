@@ -1,6 +1,6 @@
 {
   "name": "@virent.app/sdk",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Virent browser and server-side analytics SDK.",
   "keywords": [
     "analytics",
@@ -59,11 +59,11 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@types/node": "^26.6.1",
+    "@types/node": "^26.6.4",
     "tsdown": "^0.23.0",
-    "tsx": "^4.23.13",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vitest": "^5.0.1"
+    "vitest": "^5.0.3"
   },
   "publishConfig": {
     "access": "public"
