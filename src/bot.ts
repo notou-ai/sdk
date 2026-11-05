@@ -25,13 +25,23 @@ export const botProviderValues = botFamilyValues;
 
 export type BotProvider = (typeof botProviderValues)[number];
 
+/**
+ * Crawler purpose. AI purposes: `ai_training` (model training data),
+ * `ai_search` (an index read by AI answers or AI search APIs) and
+ * `answer_engine` (a fetch on behalf of a user's AI request). Other bots:
+ * `search_indexer` (classic search engines), `seo_tool`, `scraper`,
+ * `monitoring`, `link_preview` and `generic_bot` (any other bot).
+ */
 export const botCrawlerTypeValues = [
 	"answer_engine",
 	"ai_training",
 	"ai_search",
 	"generic_bot",
 	"link_preview",
+	"monitoring",
+	"scraper",
 	"search_indexer",
+	"seo_tool",
 	"unknown",
 ] as const;
 
@@ -338,10 +348,13 @@ export const botCrawlerTaxonomy = [
 	{
 		crawlers: [
 			{
+				// Applebot indexes for Siri and Spotlight search. AI training is
+				// controlled by the separate Applebot-Extended robots.txt token,
+				// which is not a user agent.
 				confidence: "high",
-				crawlerType: "ai_training",
+				crawlerType: "search_indexer",
 				examples: ["Applebot/0.1; +http://www.apple.com/go/applebot"],
-				isAiCrawler: true,
+				isAiCrawler: false,
 				name: "Applebot",
 				patterns: [/Applebot/i],
 				sourceIds: ["arcjet:apple-crawler"],
@@ -379,6 +392,8 @@ export const botCrawlerTaxonomy = [
 				sourceIds: ["arcjet:meta-crawler"],
 			},
 			{
+				// Meta documents this crawler as improving "Meta AI search result
+				// quality"; Meta runs no classic web search engine.
 				confidence: "high",
 				crawlerType: "ai_search",
 				examples: ["meta-webindexer/1.0"],
@@ -416,6 +431,8 @@ export const botCrawlerTaxonomy = [
 	{
 		crawlers: [
 			{
+				// Amazon states Amazonbot data may be used to train Amazon AI
+				// models and to answer Alexa questions.
 				confidence: "high",
 				crawlerType: "ai_training",
 				examples: [
@@ -450,12 +467,13 @@ export const botCrawlerTaxonomy = [
 	{
 		crawlers: [
 			{
+				// Huawei's Petal Search engine: a classic search indexer.
 				confidence: "high",
-				crawlerType: "ai_search",
+				crawlerType: "search_indexer",
 				examples: [
 					"Mozilla/5.0 (compatible;PetalBot;+https://webmaster.petalsearch.com/site/petalbot)",
 				],
-				isAiCrawler: true,
+				isAiCrawler: false,
 				name: "PetalBot",
 				patterns: [/PetalBot/i],
 				sourceIds: ["arcjet:petalsearch-crawler"],

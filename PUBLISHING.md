@@ -1,30 +1,30 @@
 # SDK Publishing
 
-`packages/sdk` in the private Virent monorepo is the source of truth for SDK
+`packages/sdk` in the private Notou AI monorepo is the source of truth for SDK
 development.
 
-`https://github.com/virent-app/sdk` is the public publishing mirror used for npm
+`https://github.com/notou-ai/sdk` is the public publishing mirror used for npm
 Trusted Publishing and provenance. Team members can clone both repositories
 anywhere locally. Set these shell variables to match your machine:
 
 ```bash
-export VIRENT_REPO_DIR="$HOME/path/to/virent"
-export VIRENT_SDK_REPO_DIR="$HOME/path/to/virent-sdk"
+export NOTOU_REPO_DIR="$HOME/path/to/notou"
+export NOTOU_SDK_REPO_DIR="$HOME/path/to/notou-sdk"
 ```
 
 Do not hand-edit SDK source in the public repository. Generate it from this
 package instead:
 
 ```bash
-cd "$VIRENT_REPO_DIR"
-pnpm --filter @virent.app/sdk mirror:public
+cd "$NOTOU_REPO_DIR"
+pnpm --filter @notou.ai/sdk mirror:public
 ```
 
 The sync task writes a standalone public repository that can install, typecheck,
 test, build, and publish without private workspace packages. It rewrites the
 public `package.json` and `tsconfig.json` from monorepo metadata so npm
-provenance points to a complete public source tree. If `VIRENT_SDK_REPO_DIR` is
-not set, the sync task defaults to a sibling `../virent-sdk` directory next to
+provenance points to a complete public source tree. If `NOTOU_SDK_REPO_DIR` is
+not set, the sync task defaults to a sibling `../notou-sdk` directory next to
 the private monorepo. The sync task preserves the public `pnpm-lock.yaml` when
 it is still valid, and refreshes it only when dependency metadata changes.
 
@@ -32,15 +32,15 @@ it is still valid, and refreshes it only when dependency metadata changes.
 
 GitHub:
 
-- Public repository: `virent-app/sdk`
+- Public repository: `notou-ai/sdk`
 - Workflow: `.github/workflows/publish-sdk.yml`
 - Protected environment: `npm-publish`
-- Required reviewer for `npm-publish`: at least one Virent maintainer
+- Required reviewer for `npm-publish`: at least one Notou AI maintainer
 
 npm Trusted Publisher:
 
 - Publisher: `GitHub Actions`
-- Organization or user: `virent-app`
+- Organization or user: `notou-ai`
 - Repository: `sdk`
 - Workflow filename: `publish-sdk.yml`
 - Environment name: `npm-publish`
@@ -57,24 +57,23 @@ npm account policy:
 ### 1. Validate from the monorepo
 
 ```bash
-pnpm --filter @virent.app/sdk check-types
-pnpm --filter @virent.app/sdk test
-pnpm --filter @virent.app/sdk build
-pnpm --filter @virent.app/sdk pack:dry-run
-pnpm --filter @virent.app/sdk mirror:public
-pnpm --filter @virent.app/sdk mirror:public:check
+pnpm --filter @notou.ai/sdk check-types
+pnpm --filter @notou.ai/sdk build
+pnpm --filter @notou.ai/sdk pack:dry-run
+pnpm --filter @notou.ai/sdk mirror:public
+pnpm --filter @notou.ai/sdk mirror:public:check
 ```
 
 ### 2. Commit and push both repositories
 
 Private monorepo:
 
-- Commit SDK source changes in `virent`
+- Commit SDK source changes in `notou`
 - Push the branch
 
 Public mirror:
 
-- Commit generated changes in `$VIRENT_SDK_REPO_DIR`
+- Commit generated changes in `$NOTOU_SDK_REPO_DIR`
 - Push `main`
 
 ### 3. Create the release tag in the public mirror
@@ -82,7 +81,7 @@ Public mirror:
 The tag must match `package.json` exactly.
 
 ```bash
-cd "$VIRENT_SDK_REPO_DIR"
+cd "$NOTOU_SDK_REPO_DIR"
 git tag vX.Y.Z
 git push origin vX.Y.Z
 ```
@@ -90,8 +89,8 @@ git push origin vX.Y.Z
 This starts the GitHub Actions publish workflow, which:
 
 - installs dependencies with pnpm;
-- verifies the tag matches `@virent.app/sdk@X.Y.Z`;
-- runs `check-types`, `test`, `build`, and `pack:dry-run`;
+- verifies the tag matches `@notou.ai/sdk@X.Y.Z`;
+- runs `check-types`, `build`, and `pack:dry-run`;
 - runs `npm stage publish --access public --tag latest --provenance`.
 
 ### 4. Manual GitHub approval
@@ -102,11 +101,11 @@ reviewer approves it.
 Approve in GitHub UI, or with `gh` if needed:
 
 ```bash
-gh api repos/virent-app/sdk/actions/runs/<run-id>/pending_deployments
-gh api repos/virent-app/sdk/actions/runs/<run-id>/pending_deployments \
+gh api repos/notou-ai/sdk/actions/runs/<run-id>/pending_deployments
+gh api repos/notou-ai/sdk/actions/runs/<run-id>/pending_deployments \
   --method POST \
   -f state=approved \
-  -f comment='Approve @virent.app/sdk release' \
+  -f comment='Approve @notou.ai/sdk release' \
   -F 'environment_ids[]=<environment-id>'
 ```
 
@@ -116,8 +115,8 @@ After the workflow succeeds, the package is staged on npm but not yet live on
 the registry. List the staged release:
 
 ```bash
-cd "$VIRENT_SDK_REPO_DIR"
-/opt/homebrew/bin/npx -y npm@11.16.0 stage list @virent.app/sdk --json
+cd "$NOTOU_SDK_REPO_DIR"
+/opt/homebrew/bin/npx -y npm@11.16.0 stage list @notou.ai/sdk --json
 ```
 
 Inspect it if needed:
@@ -141,7 +140,7 @@ forms:
 ### 6. Verify the release
 
 ```bash
-/opt/homebrew/bin/npm view @virent.app/sdk version dist-tags --json
+/opt/homebrew/bin/npm view @notou.ai/sdk version dist-tags --json
 ```
 
 Expected result after approval:
@@ -175,6 +174,6 @@ Workflow succeeds but npm `latest` still shows the old version:
 
 `mirror:public:check` reports the public repo is out of sync after a local build:
 
-- Regenerate the mirror with `pnpm --filter @virent.app/sdk mirror:public`.
+- Regenerate the mirror with `pnpm --filter @notou.ai/sdk mirror:public`.
 - The checker ignores generated `dist/` and tarball artifacts, so only tracked
   source drift should remain.

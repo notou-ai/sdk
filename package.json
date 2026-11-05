@@ -1,24 +1,26 @@
 {
-  "name": "@virent.app/sdk",
-  "version": "0.3.1",
-  "description": "Virent browser and server-side analytics SDK.",
+  "name": "@notou.ai/sdk",
+  "version": "0.4.0",
+  "description": "Notou AI browser and server-side analytics SDK.",
   "keywords": [
     "analytics",
     "ai",
     "llm",
     "crawler",
-    "virent"
+    "notou"
   ],
-  "homepage": "https://virent.app",
+  "homepage": "https://notou.ai",
   "bugs": {
-    "email": "virent.app@gmail.com"
+    "email": "notou.ai@gmail.com"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/virent-app/sdk.git"
+    "url": "git+https://github.com/notou-ai/sdk.git"
   },
   "license": "Apache-2.0",
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/server-only.mjs"
+  ],
   "type": "module",
   "exports": {
     ".": {
@@ -33,11 +35,17 @@
     },
     "./next": {
       "types": "./dist/next.d.mts",
+      "workerd": "./dist/next.mjs",
+      "edge-light": "./dist/next.mjs",
+      "browser": "./dist/server-only.mjs",
       "import": "./dist/next.mjs",
       "default": "./dist/next.mjs"
     },
     "./server": {
       "types": "./dist/server.d.mts",
+      "workerd": "./dist/server.mjs",
+      "edge-light": "./dist/server.mjs",
+      "browser": "./dist/server-only.mjs",
       "import": "./dist/server.mjs",
       "default": "./dist/server.mjs"
     },
@@ -55,15 +63,13 @@
     "build": "tsdown --config tsdown.config.mjs --config-loader native",
     "check-types": "tsc --noEmit",
     "prepack": "pnpm run build",
-    "pack:dry-run": "npm pack --dry-run",
-    "test": "vitest run"
+    "pack:dry-run": "npm pack --dry-run"
   },
   "devDependencies": {
-    "@types/node": "^26.6.4",
-    "tsdown": "^0.23.0",
+    "@types/node": "^26.6.5",
+    "tsdown": "0.23.1",
     "tsx": "^4.23.15",
-    "typescript": "^7.0.2",
-    "vitest": "^5.0.3"
+    "typescript": "^7.0.2"
   },
   "publishConfig": {
     "access": "public"

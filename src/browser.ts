@@ -1,7 +1,9 @@
+import { notouSdkVersion } from "./version";
+
 type CryptoLike = Pick<Crypto, "getRandomValues"> &
 	Partial<Pick<Crypto, "randomUUID">>;
 
-export interface VirentBrowserEnvironment {
+export interface NotouBrowserEnvironment {
 	crypto?: CryptoLike;
 	document?: Pick<Document, "referrer" | "title">;
 	fetch?: FetchLike;
@@ -10,40 +12,53 @@ export interface VirentBrowserEnvironment {
 	sessionStorage?: StorageLike;
 }
 
-export interface VirentBrowserOptions extends VirentBrowserEnvironment {
+export type NotouConsent = "pending" | "granted" | "denied";
+
+export interface NotouBrowserOptions extends NotouBrowserEnvironment {
 	autoPageviews?: boolean;
+	/**
+	 * Omitted preserves legacy behavior. Consent-managed installations start
+	 * pending; pageviews requested while pending are held (at most five) and
+	 * sent once consent is granted, or discarded when it is denied.
+	 */
+	consent?: NotouConsent;
 	endpoint?: string;
 	goalEndpoint?: string;
 	identifyEndpoint?: string;
+	/**
+	 * Opt in to honoring the browser Do Not Track signal. Off by default so
+	 * existing installations keep their current collection behavior.
+	 */
+	respectDoNotTrack?: boolean;
 	sessionTimeoutMs?: number;
 	writeKey?: string;
 }
 
-export type VirentJsonValue =
+export type NotouJsonValue =
 	| boolean
 	| null
 	| number
 	| string
-	| VirentJsonValue[]
-	| { [key: string]: VirentJsonValue };
+	| NotouJsonValue[]
+	| { [key: string]: NotouJsonValue };
 
-export type VirentEventProperties = Record<string, VirentJsonValue>;
+export type NotouEventProperties = Record<string, NotouJsonValue>;
 
-export interface VirentPageviewInput {
+export interface NotouPageviewInput {
 	eventId?: string;
 	path?: string;
-	properties?: VirentEventProperties;
+	properties?: NotouEventProperties;
 	referrer?: string | null;
 	timestamp?: Date | string;
 	title?: string | null;
 	url?: string;
 }
 
-export interface VirentPageviewEvent {
+export interface NotouPageviewEvent {
 	event_id: string;
 	hostname: string;
 	path: string;
-	properties?: VirentEventProperties;
+	properties?: NotouEventProperties;
 	referrer?: string;
 	sessionId: string;
 	timestamp: string;
@@ -52,22 +67,22 @@ export interface VirentPageviewEvent {
 	visitorId: string;
 }
 
-export interface VirentCustomEventInput {
+export interface NotouCustomEventInput {
 	contentId?: string;
 	eventId?: string;
 	idempotencyKey?: string;
 	name: string;
-	properties?: VirentEventProperties;
+	properties?: NotouEventProperties;
 	referrer?: string | null;
 	timestamp?: Date | string;
 }
 
-export interface VirentCustomEvent {
+export interface NotouCustomEvent {
 	contentId?: string;
 	event_id: string;
 	idempotencyKey?: string;
 	name: string;
-	properties?: VirentEventProperties;
+	properties?: NotouEventProperties;
 	referrer?: string;
 	sessionId: string;
 	timestamp: string;
@@ -75,21 +90,21 @@ export interface VirentCustomEvent {
 	visitorId: string;
 }
 
-export interface VirentIdentifyInput {
-	traits?: VirentEventProperties;
+export interface NotouIdentifyInput {
+	traits?: NotouEventProperties;
 	userId: string;
 	visitorId?: string;
 	websiteId?: string;
 }
 
-export interface VirentIdentifyPayload {
-	traits?: VirentEventProperties;
+export interface NotouIdentifyPayload {
+	traits?: NotouEventProperties;
 	userId: string;
 	visitorId: string;
 	websiteId?: string;
 }
 
-export interface VirentGoalInput {
+export interface NotouGoalInput {
 	eventId?: string;
 	idempotencyKey?: string;
 	name: string;
@@ -97,7 +112,7 @@ export interface VirentGoalInput {
 	visitorId?: string;
 }
 
-export interface VirentGoalPayload {
+export interface NotouGoalPayload {
 	eventId: string;
 	idempotencyKey?: string;
 	name: string;
@@ -107,21 +122,23 @@ export interface VirentGoalPayload {
 
 export interface TrackPageviewResult {
 	accepted: boolean;
-	payload?: VirentPageviewEvent;
+	payload?: NotouPageviewEvent;
+	/** True when the pageview is held until consent is granted. */
+	queued?: boolean;
 	reason?: string;
 	status?: number;
 }
 
 export interface TrackCustomEventResult {
 	accepted: boolean;
-	payload?: VirentCustomEvent;
+	payload?: NotouCustomEvent;
 	reason?: string;
 	status?: number;
 }
 
 export interface IdentifyResult {
 	accepted: boolean;
-	payload?: VirentIdentifyPayload;
+	payload?: NotouIdentifyPayload;
 	reason?: string;
 	status?: number;
 }
@@ -129,32 +146,35 @@ export interface IdentifyResult {
 export interface TrackGoalResult {
 	accepted: boolean;
 	duplicate?: boolean;
-	payload?: VirentGoalPayload;
+	payload?: NotouGoalPayload;
 	reason?: string;
 	status?: number;
 }
 
-export interface VirentBrowserClient {
-	identify(input: VirentIdentifyInput): Promise<IdentifyResult>;
-	pageview(input?: VirentPageviewInput): Promise<TrackPageviewResult>;
-	trackEvent(input: VirentCustomEventInput): Promise<TrackCustomEventResult>;
-	trackGoal(input: VirentGoalInput): Promise<TrackGoalResult>;
+export interface NotouBrowserClient {
+	identify: (input: NotouIdentifyInput) => Promise<IdentifyResult>;
+	pageview: (input?: NotouPageviewInput) => Promise<TrackPageviewResult>;
+	pause: () => void;
+	resume: () => void;
+	setConsent: (consent: NotouConsent) => void;
+	trackEvent: (input: NotouCustomEventInput) => Promise<TrackCustomEventResult>;
+	trackGoal: (input: NotouGoalInput) => Promise<TrackGoalResult>;
 }
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
 interface StorageLike {
-	getItem(key: string): string | null;
-	removeItem(key: string): void;
-	setItem(key: string, value: string): void;
+	getItem: (key: string) => string | null;
+	removeItem: (key: string) => void;
+	setItem: (key: string, value: string) => void;
 }
 
-const defaultEndpoint = "https://virent.app/v1/ingest/batch";
+const defaultEndpoint = "https://notou.ai/v1/ingest/batch";
 const localEndpoint = "http://localhost:3000/v1/ingest/batch";
 const defaultSessionTimeoutMs = 30 * 60 * 1000;
-const visitorStorageKey = "virent:visitor-id";
-const sessionStorageKey = "virent:session-id";
-const sessionLastSeenStorageKey = "virent:session-last-seen";
+const visitorStorageKey = "notou:visitor-id";
+const sessionStorageKey = "notou:session-id";
+const sessionLastSeenStorageKey = "notou:session-last-seen";
 const randomIdByteLength = 16;
 const idMaximumLength = 255;
 const eventNameMaximumLength = 255;
@@ -178,9 +198,111 @@ const attributionParameterNames = [
 	"msclkid",
 ] as const;
 
-let activeClient: VirentBrowserClient | null = null;
+let activeClient: NotouBrowserClient | null = null;
+let activeOptions: NotouBrowserOptions | null = null;
 
-const getGlobalEnvironment = (): VirentBrowserEnvironment => {
+const maxHeldPageviews = 5;
+
+/** Freeze the page context so a replay after consent reports the original page. */
+const captureHeldPageview = (
+	input: NotouPageviewInput,
+	environment: NotouBrowserEnvironment
+): NotouPageviewInput => ({
+	...input,
+	referrer:
+		input.referrer === undefined
+			? (environment.document?.referrer ?? undefined)
+			: input.referrer,
+	timestamp: input.timestamp ?? new Date(),
+	title:
+		input.title === undefined
+			? (environment.document?.title ?? undefined)
+			: input.title,
+	url: input.url ?? environment.location?.href,
+});
+
+const isPlainRecord = (value: unknown): value is Record<string, unknown> => {
+	if (value === null || typeof value !== "object") {
+		return false;
+	}
+	const prototype = Object.getPrototypeOf(value);
+	return prototype === Object.prototype || prototype === null;
+};
+
+/**
+ * Plain values (strings, numbers, arrays, plain objects) compare structurally,
+ * ignoring `undefined` keys; functions and other objects (fetch, storage,
+ * location) compare by identity.
+ */
+const equivalentOptionValues = (
+	left: unknown,
+	right: unknown,
+	depth = 0
+): boolean => {
+	if (Object.is(left, right)) {
+		return true;
+	}
+	if (depth > 8) {
+		return false;
+	}
+	if (Array.isArray(left) && Array.isArray(right)) {
+		return (
+			left.length === right.length &&
+			left.every((value, index) =>
+				equivalentOptionValues(value, right[index], depth + 1)
+			)
+		);
+	}
+	if (isPlainRecord(left) && isPlainRecord(right)) {
+		const keys = new Set(
+			[...Object.keys(left), ...Object.keys(right)].filter(
+				(key) => left[key] !== undefined || right[key] !== undefined
+			)
+		);
+		return [...keys].every((key) =>
+			equivalentOptionValues(left[key], right[key], depth + 1)
+		);
+	}
+	return false;
+};
+
+const storageWithMemoryFallback = (
+	resolve: () => StorageLike | undefined
+): StorageLike => {
+	const memory = new Map<string, string>();
+	return {
+		getItem(key) {
+			try {
+				const stored = resolve()?.getItem(key);
+				if (stored) {
+					memory.set(key, stored);
+					return stored;
+				}
+			} catch {
+				/* Storage access may be denied; keep this client in memory. */
+			}
+			return memory.get(key) ?? null;
+		},
+		removeItem(key) {
+			memory.delete(key);
+			try {
+				resolve()?.removeItem(key);
+			} catch {
+				/* Storage access may be denied; keep this client in memory. */
+			}
+		},
+		setItem(key, value) {
+			memory.set(key, value);
+			try {
+				resolve()?.setItem(key, value);
+			} catch {
+				/* Storage access may be denied; keep this client in memory. */
+			}
+		},
+	};
+};
+
+const getGlobalEnvironment = (): NotouBrowserEnvironment => {
 	const globalScope = globalThis as typeof globalThis & {
 		document?: Document;
 		location?: Location;
@@ -192,9 +314,9 @@ const getGlobalEnvironment = (): VirentBrowserEnvironment => {
 		crypto: globalScope.crypto,
 		document: globalScope.document,
 		fetch: globalScope.fetch?.bind(globalScope),
-		localStorage: globalScope.localStorage,
+		localStorage: storageWithMemoryFallback(() => globalScope.localStorage),
 		location: globalScope.location,
-		sessionStorage: globalScope.sessionStorage,
+		sessionStorage: storageWithMemoryFallback(() => globalScope.sessionStorage),
 	};
 };
 
@@ -204,10 +326,21 @@ const isLocalHostname = (hostname: string | undefined) =>
 	hostname === "::1" ||
 	hostname?.endsWith(".local");
 
-const getDefaultEndpoint = (location: VirentBrowserEnvironment["location"]) =>
+const getDefaultEndpoint = (location: NotouBrowserEnvironment["location"]) =>
 	isLocalHostname(location?.hostname) ? localEndpoint : defaultEndpoint;
 
+const ingestPathname = "/v1/ingest/batch";
+const queryOrHashPattern = /[?#]/;
+
+// A first-party endpoint such as https://example.com/_vr/v1/ingest/batch (or
+// the relative /_vr/v1/ingest/batch) keeps its prefix for the related routes.
 const getRelatedEndpoint = (ingestEndpoint: string, pathname: string) => {
+	const [endpointPath = ""] = ingestEndpoint.split(queryOrHashPattern, 1);
+
+	if (endpointPath.endsWith(ingestPathname)) {
+		return `${endpointPath.slice(0, -ingestPathname.length)}${pathname}`;
+	}
+
 	try {
 		const url = new URL(ingestEndpoint);
 		url.pathname = pathname;
@@ -241,7 +374,7 @@ const writeStorage = (
 	}
 };
 
-const createRandomId = (cryptoImpl: VirentBrowserEnvironment["crypto"]) => {
+const createRandomId = (cryptoImpl: NotouBrowserEnvironment["crypto"]) => {
 	if (typeof cryptoImpl?.randomUUID === "function") {
 		return `vnt_${cryptoImpl.randomUUID()}`;
 	}
@@ -261,7 +394,7 @@ const createRandomId = (cryptoImpl: VirentBrowserEnvironment["crypto"]) => {
 const getVisitorId = ({
 	crypto,
 	localStorage,
-}: Pick<VirentBrowserEnvironment, "crypto" | "localStorage">) => {
+}: Pick<NotouBrowserEnvironment, "crypto" | "localStorage">) => {
 	const existingVisitorId = readStorage(localStorage, visitorStorageKey);
 
 	if (existingVisitorId) {
@@ -280,7 +413,7 @@ const getSessionId = ({
 	sessionStorage,
 	sessionTimeoutMs,
 }: {
-	crypto: VirentBrowserEnvironment["crypto"];
+	crypto: NotouBrowserEnvironment["crypto"];
 	now: Date;
 	sessionStorage: StorageLike | undefined;
 	sessionTimeoutMs: number;
@@ -324,7 +457,7 @@ const normalizeTimestamp = (
 
 const getUrl = (
 	inputUrl: string | undefined,
-	location: VirentBrowserEnvironment["location"]
+	location: NotouBrowserEnvironment["location"]
 ) => inputUrl ?? location?.href ?? null;
 
 const getReferrer = (
@@ -359,12 +492,12 @@ const getProperties = ({
 	title,
 	url,
 }: {
-	inputProperties: VirentEventProperties | undefined;
+	inputProperties: NotouEventProperties | undefined;
 	title: string | null | undefined;
 	url: URL;
-}): VirentEventProperties | undefined => {
+}): NotouEventProperties | undefined => {
 	const attributionProperties = getAttributionProperties(url);
-	const properties: VirentEventProperties = {
+	const properties: NotouEventProperties = {
 		...attributionProperties,
 		...(inputProperties ?? {}),
 	};
@@ -383,7 +516,7 @@ const isPlainObject = (value: object) => {
 	return prototype === Object.prototype || prototype === null;
 };
 
-const isJsonValue = (value: unknown, depth = 0): value is VirentJsonValue => {
+const isJsonValue = (value: unknown, depth = 0): value is NotouJsonValue => {
 	if (depth > eventPropertiesMaximumDepth) {
 		return false;
 	}
@@ -424,7 +557,7 @@ const isJsonValue = (value: unknown, depth = 0): value is VirentJsonValue => {
 	return false;
 };
 
-const validateProperties = (properties: VirentEventProperties | undefined) => {
+const validateProperties = (properties: NotouEventProperties | undefined) => {
 	if (properties === undefined) {
 		return null;
 	}
@@ -444,7 +577,7 @@ const validateProperties = (properties: VirentEventProperties | undefined) => {
 	return null;
 };
 
-const validatePageviewEvent = (event: VirentPageviewEvent) => {
+const validatePageviewEvent = (event: NotouPageviewEvent) => {
 	const occurredAt = new Date(event.timestamp);
 
 	if (Number.isNaN(occurredAt.getTime())) {
@@ -486,7 +619,7 @@ const validateOptionalField = (
 		: "invalid-event-metadata";
 };
 
-const validateCustomEvent = (event: VirentCustomEvent) => {
+const validateCustomEvent = (event: NotouCustomEvent) => {
 	const occurredAt = new Date(event.timestamp);
 
 	if (Number.isNaN(occurredAt.getTime())) {
@@ -520,11 +653,11 @@ const validateCustomEvent = (event: VirentCustomEvent) => {
 };
 
 const createPageviewEvent = (
-	input: VirentPageviewInput,
-	options: Required<Pick<VirentBrowserOptions, "sessionTimeoutMs">> &
-		VirentBrowserEnvironment
+	input: NotouPageviewInput,
+	options: Required<Pick<NotouBrowserOptions, "sessionTimeoutMs">> &
+		NotouBrowserEnvironment
 ):
-	| { event: VirentPageviewEvent; error: null }
+	| { event: NotouPageviewEvent; error: null }
 	| { event: null; error: string } => {
 	const now = input.timestamp instanceof Date ? input.timestamp : new Date();
 	const rawUrl = getUrl(input.url, options.location);
@@ -547,7 +680,7 @@ const createPageviewEvent = (
 		};
 	}
 
-	const event: VirentPageviewEvent = {
+	const event: NotouPageviewEvent = {
 		event_id: input.eventId?.trim() || createRandomId(options.crypto),
 		hostname: parsedUrl.hostname,
 		path: input.path?.trim() || parsedUrl.pathname || "/",
@@ -587,14 +720,14 @@ const createPageviewEvent = (
 };
 
 const createCustomEvent = (
-	input: VirentCustomEventInput,
-	options: Required<Pick<VirentBrowserOptions, "sessionTimeoutMs">> &
-		VirentBrowserEnvironment
+	input: NotouCustomEventInput,
+	options: Required<Pick<NotouBrowserOptions, "sessionTimeoutMs">> &
+		NotouBrowserEnvironment
 ):
-	| { event: VirentCustomEvent; error: null }
+	| { event: NotouCustomEvent; error: null }
 	| { event: null; error: string } => {
 	const now = input.timestamp instanceof Date ? input.timestamp : new Date();
-	const event: VirentCustomEvent = {
+	const event: NotouCustomEvent = {
 		contentId: input.contentId?.trim() || undefined,
 		event_id:
 			input.eventId?.trim() ||
@@ -633,10 +766,10 @@ const createCustomEvent = (
 };
 
 const createIdentifyPayload = (
-	input: VirentIdentifyInput,
-	options: Pick<VirentBrowserEnvironment, "crypto" | "localStorage">
+	input: NotouIdentifyInput,
+	options: Pick<NotouBrowserEnvironment, "crypto" | "localStorage">
 ):
-	| { error: null; payload: VirentIdentifyPayload }
+	| { error: null; payload: NotouIdentifyPayload }
 	| { error: string; payload: null } => {
 	const visitorId =
 		input.visitorId?.trim() ||
@@ -644,7 +777,7 @@ const createIdentifyPayload = (
 			crypto: options.crypto,
 			localStorage: options.localStorage,
 		});
-	const payload: VirentIdentifyPayload = {
+	const payload: NotouIdentifyPayload = {
 		traits: input.traits,
 		userId: input.userId.trim(),
 		visitorId,
@@ -679,10 +812,10 @@ const createIdentifyPayload = (
 };
 
 const createGoalPayload = (
-	input: VirentGoalInput,
-	options: Pick<VirentBrowserEnvironment, "crypto" | "localStorage">
+	input: NotouGoalInput,
+	options: Pick<NotouBrowserEnvironment, "crypto" | "localStorage">
 ):
-	| { error: null; payload: VirentGoalPayload }
+	| { error: null; payload: NotouGoalPayload }
 	| { error: string; payload: null } => {
 	const now = input.timestamp instanceof Date ? input.timestamp : new Date();
 	const eventId =
@@ -695,7 +828,7 @@ const createGoalPayload = (
 			crypto: options.crypto,
 			localStorage: options.localStorage,
 		});
-	const payload: VirentGoalPayload = {
+	const payload: NotouGoalPayload = {
 		eventId,
 		idempotencyKey: input.idempotencyKey?.trim() || undefined,
 		name: input.name.trim(),
@@ -842,7 +975,7 @@ const sendJsonPayload = async <TPayload>({
 };
 
 const sendIngestEvent = async <
-	TEvent extends VirentCustomEvent | VirentPageviewEvent,
+	TEvent extends NotouCustomEvent | NotouPageviewEvent,
 >({
 	endpoint,
 	event,
@@ -864,6 +997,8 @@ const sendIngestEvent = async <
 		fetchImpl,
 		payload: {
 			events: [event],
+			// Adapter health only; ingest ignores it when absent.
+			sdk: { adapter: "browser", version: notouSdkVersion },
 		},
 		requestFailureReason: "ingest-request-failed",
 		writeKey,
@@ -877,9 +1012,9 @@ const sendIngestEvent = async <
 	};
 };
 
-export const createVirentBrowserClient = (
-	options: VirentBrowserOptions
-): VirentBrowserClient => {
+export const createNotouBrowserClient = (
+	options: NotouBrowserOptions
+): NotouBrowserClient => {
 	const environment = {
 		...getGlobalEnvironment(),
 		...options,
@@ -892,8 +1027,31 @@ export const createVirentBrowserClient = (
 	const fetchImpl = environment.fetch;
 	const sessionTimeoutMs = options.sessionTimeoutMs ?? defaultSessionTimeoutMs;
 
-	return {
+	let consent = options.consent ?? "granted";
+	let paused = false;
+	const heldPageviews: NotouPageviewInput[] = [];
+	const blocked = () => {
+		if (consent !== "granted") {
+			return { accepted: false, reason: "consent-required" };
+		}
+		if (paused) {
+			return { accepted: false, reason: "paused" };
+		}
+		if (
+			options.respectDoNotTrack === true &&
+			(globalThis.navigator?.doNotTrack === "1" ||
+				globalThis.navigator?.doNotTrack === "yes")
+		) {
+			return { accepted: false, reason: "do-not-track" };
+		}
+		return null;
+	};
+	const client: NotouBrowserClient = {
 		async identify(input) {
+			const disabled = blocked();
+			if (disabled) {
+				return disabled;
+			}
 			const identifyPayload = createIdentifyPayload(input, environment);
 
 			if (!identifyPayload.payload) {
@@ -912,6 +1070,18 @@ export const createVirentBrowserClient = (
 			});
 		},
 		async pageview(input = {}) {
+			const disabled = blocked();
+			if (disabled) {
+				if (
+					consent === "pending" &&
+					!paused &&
+					heldPageviews.length < maxHeldPageviews
+				) {
+					heldPageviews.push(captureHeldPageview(input, environment));
+					return { ...disabled, queued: true };
+				}
+				return disabled;
+			}
 			const pageviewEvent = createPageviewEvent(input, {
 				...environment,
 				sessionTimeoutMs,
@@ -931,7 +1101,27 @@ export const createVirentBrowserClient = (
 				writeKey: options.writeKey,
 			});
 		},
+		pause() {
+			paused = true;
+		},
+		resume() {
+			paused = false;
+		},
+		setConsent(value) {
+			consent = value;
+			if (value === "denied") {
+				heldPageviews.length = 0;
+			} else if (value === "granted") {
+				for (const held of heldPageviews.splice(0)) {
+					client.pageview(held).catch(() => undefined);
+				}
+			}
+		},
 		async trackEvent(input) {
+			const disabled = blocked();
+			if (disabled) {
+				return disabled;
+			}
 			const customEvent = createCustomEvent(input, {
 				...environment,
 				sessionTimeoutMs,
@@ -952,6 +1142,10 @@ export const createVirentBrowserClient = (
 			});
 		},
 		async trackGoal(input) {
+			const disabled = blocked();
+			if (disabled) {
+				return disabled;
+			}
 			const goalPayload = createGoalPayload(input, environment);
 
 			if (!goalPayload.payload) {
@@ -971,12 +1165,20 @@ export const createVirentBrowserClient = (
 			});
 		},
 	};
+	return client;
 };
 
-export const initVirent = (
-	options: VirentBrowserOptions
-): VirentBrowserClient => {
-	activeClient = createVirentBrowserClient(options);
+export const initNotou = (options: NotouBrowserOptions): NotouBrowserClient => {
+	if (activeClient && activeOptions) {
+		if (equivalentOptionValues(activeOptions, options)) {
+			return activeClient;
+		}
+		globalThis.console?.warn?.(
+			"[notou] initNotou was called again with different options; the active client was replaced. Call resetNotou() first to replace it deliberately."
+		);
+	}
+	activeOptions = { ...options };
+	activeClient = createNotouBrowserClient(options);
 
 	if (options.autoPageviews ?? true) {
 		activeClient.pageview().catch(() => undefined);
@@ -985,7 +1187,7 @@ export const initVirent = (
 	return activeClient;
 };
 
-export const pageview = (input?: VirentPageviewInput) => {
+export const pageview = (input?: NotouPageviewInput) => {
 	if (!activeClient) {
 		return Promise.resolve({
 			accepted: false,
@@ -996,7 +1198,7 @@ export const pageview = (input?: VirentPageviewInput) => {
 	return activeClient.pageview(input);
 };
 
-export const identify = (input: VirentIdentifyInput) => {
+export const identify = (input: NotouIdentifyInput) => {
 	if (!activeClient) {
 		return Promise.resolve({
 			accepted: false,
@@ -1007,7 +1209,7 @@ export const identify = (input: VirentIdentifyInput) => {
 	return activeClient.identify(input);
 };
 
-export const trackEvent = (input: VirentCustomEventInput) => {
+export const trackEvent = (input: NotouCustomEventInput) => {
 	if (!activeClient) {
 		return Promise.resolve({
 			accepted: false,
@@ -1018,7 +1220,7 @@ export const trackEvent = (input: VirentCustomEventInput) => {
 	return activeClient.trackEvent(input);
 };
 
-export const trackGoal = (input: VirentGoalInput) => {
+export const trackGoal = (input: NotouGoalInput) => {
 	if (!activeClient) {
 		return Promise.resolve({
 			accepted: false,
@@ -1029,6 +1231,7 @@ export const trackGoal = (input: VirentGoalInput) => {
 	return activeClient.trackGoal(input);
 };
 
-export const resetVirent = () => {
+export const resetNotou = () => {
 	activeClient = null;
+	activeOptions = null;
 };

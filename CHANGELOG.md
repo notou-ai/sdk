@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.4.0 (prepared, not published)
+
+Virent is now Notou AI. This is the first release as `@notou.ai/sdk`
+(previously `@virent.app/sdk`), with no compatibility aliases:
+
+- Exports drop `Virent` for `Notou`: `initVirent` → `initNotou`,
+  `resetVirent` → `resetNotou`, `createVirentBotProxy` →
+  `createNotouBotProxy`, `VirentBrowserOptions` → `NotouBrowserOptions`, and so
+  on.
+- The default endpoint is `https://notou.ai`. Environment variables are
+  `NOTOU_*` (`NOTOU_INGEST_SECRET`, `NOTOU_SITE_ID`, …).
+- Proxy headers are `notou-proxy-key`, `notou-forwarded-for` and
+  `notou-forwarded-country`; the hosted script uses `window.notou`.
+- Browser storage keys are `notou:visitor-id`, `notou:session-id` and
+  `notou:session-last-seen`, so returning visitors get a new ID once.
+
+Behavior changes for browser collection, all opt-in or additive:
+
+- Do Not Track is honored only with `respectDoNotTrack: true` (hosted script:
+  `data-respect-do-not-track="true"`). Installations that relied on the
+  previous default-on behavior must set it explicitly.
+- Pageviews requested while consent is `pending` (at most five) are sent once
+  consent becomes `granted` and discarded on `denied`. `pageview()` returns
+  `queued: true` when held.
+- `initVirent` compares options by value for plain values and by identity for
+  functions and objects; equivalent re-initialization reuses the client and
+  different options log a warning.
+- `@virent.app/sdk/server` and `@virent.app/sdk/next` resolve to a throwing
+  module under the `browser` export condition, so client bundles cannot include
+  the server secret.
+- Ingest requests report the adapter and version (`sdk` body field for the
+  browser client, `x-virent-sdk` header for the crawler tracker). Older Virent
+  servers ignore both.
+- The built-in taxonomy classifies `PetalBot` and `Applebot` as search
+  indexers (`isAiCrawler: false`), so `trackMode: "ai-crawlers"` no longer
+  sends them. `BotCrawlerType` adds `seo_tool`, `scraper` and `monitoring`.
+- With a first-party ingest endpoint such as `/_vr/v1/ingest/batch`, the
+  derived identify and goal endpoints keep the `/_vr` prefix instead of
+  dropping it.
+
 ## 0.3.1 (prepared, not published)
 
 `createVirentBotTracker` (and `createVirentBotProxy`, which uses it) gives up

@@ -11,6 +11,7 @@ export default defineConfig({
 		index: "./src/index.ts",
 		next: "./src/next.ts",
 		server: "./src/server.ts",
+		"server-only": "./src/server-only.ts",
 	},
 	format: "esm",
 	hash: false,

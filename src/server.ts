@@ -3,6 +3,7 @@ import {
 	classifyBotUserAgent as classifyBotUserAgentInternal,
 	hashIpAddress,
 } from "./bot";
+import { notouSdkVersion } from "./version";
 
 export type BotFamily =
 	| "amazon"
@@ -30,7 +31,10 @@ export type BotCrawlerType =
 	| "answer_engine"
 	| "generic_bot"
 	| "link_preview"
+	| "monitoring"
+	| "scraper"
 	| "search_indexer"
+	| "seo_tool"
 	| "unknown";
 
 export type BotClassificationState = "generic" | "known" | "unknown";
@@ -93,7 +97,7 @@ export interface BotVisitIngestPayload {
 	userAgent?: string | null;
 }
 
-export interface VirentBotTrackerOptions {
+export interface NotouBotTrackerOptions {
 	allowlistRules?: readonly BotRuleInput[];
 	customRules?: readonly BotRuleInput[];
 	denylistRules?: readonly BotRuleInput[];
@@ -102,7 +106,7 @@ export interface VirentBotTrackerOptions {
 	siteId?: string;
 	/** Ingest request timeout in milliseconds. Defaults to 5000. */
 	timeoutMs?: number;
-	/** Defaults to all eligible page requests; Virent classifies centrally. */
+	/** Defaults to all eligible page requests; Notou AI classifies centrally. */
 	trackMode?: "ai-crawlers" | "all" | "bots";
 	trustedProxy?: "development" | "none" | "vercel";
 	writeKey?: string;
@@ -122,14 +126,14 @@ export interface TrackBotRequestResult {
 	status?: number;
 }
 
-export interface VirentBotTracker {
+export interface NotouBotTracker {
 	trackRequest(
 		request: Request,
 		options?: TrackBotRequestOptions
 	): Promise<TrackBotRequestResult>;
 }
 
-const defaultEndpoint = "https://virent.app/v1/ingest/bot";
+const defaultEndpoint = "https://notou.ai/v1/ingest/bot";
 const internalPathPattern = /^\/(?:api|_next|v1\/ingest)(?:\/|$)/i;
 const assetPathPattern =
 	/\.(?:avif|bmp|css|eot|gif|ico|jpe?g|js|map|mjs|mp3|mp4|ogg|otf|png|svg|ttf|webm|webp|woff2?)$/i;
@@ -150,7 +154,7 @@ const getFirstHeaderValue = (value: string | null) =>
 
 const getClientIpAddress = (
 	headers: Headers,
-	trustedProxy: NonNullable<VirentBotTrackerOptions["trustedProxy"]>
+	trustedProxy: NonNullable<NotouBotTrackerOptions["trustedProxy"]>
 ) => {
 	if (trustedProxy === "vercel") {
 		return normalizeIpAddress(
@@ -190,7 +194,7 @@ const getSafeHeaders = (headers: Headers): Record<string, string> => {
 
 const shouldTrackClassification = (
 	classification: BotClassification,
-	mode: VirentBotTrackerOptions["trackMode"] = "all"
+	mode: NotouBotTrackerOptions["trackMode"] = "all"
 ) => {
 	if (mode === "all") {
 		return true;
@@ -205,7 +209,7 @@ const shouldTrackClassification = (
 
 const createPayload = async (
 	request: Request,
-	options: VirentBotTrackerOptions,
+	options: NotouBotTrackerOptions,
 	trackOptions: TrackBotRequestOptions
 ): Promise<BotVisitIngestPayload> => {
 	const requestUrl = new URL(request.url);
@@ -301,9 +305,28 @@ const parseTrackingResponse = async (
 	}
 };
 
-export const createVirentBotTracker = (
-	options: VirentBotTrackerOptions
-): VirentBotTracker => ({
+const getServerRuntime = () => {
+	const scope = globalThis as typeof globalThis & {
+		EdgeRuntime?: unknown;
+		process?: { versions?: { node?: string } };
+	};
+	if (
+		typeof scope.EdgeRuntime === "string" ||
+		scope.navigator?.userAgent === "Cloudflare-Workers"
+	) {
+		return "edge";
+	}
+	return scope.process?.versions?.node ? "node" : "unknown";
+};
+
+/** `adapter/version; runtime=...`, ignored by ingest when absent. */
+const getNotouSdkHeader = (adapter: "next" | "server") =>
+	`${adapter}/${notouSdkVersion}; runtime=${getServerRuntime()}`;
+
+export const createNotouBotTracker = (
+	options: NotouBotTrackerOptions,
+	internal: { adapter?: "next" | "server" } = {}
+): NotouBotTracker => ({
 	async trackRequest(request, trackOptions = {}) {
 		if (!(options.siteId && options.writeKey)) {
 			return {
@@ -345,6 +368,7 @@ export const createVirentBotTracker = (
 			headers: {
 				Authorization: `Bearer ${options.writeKey}`,
 				"Content-Type": "application/json",
+				"x-notou-sdk": getNotouSdkHeader(internal.adapter ?? "server"),
 			},
 			method: "POST",
 			// Tracking usually runs in waitUntil, which keeps the invocation open

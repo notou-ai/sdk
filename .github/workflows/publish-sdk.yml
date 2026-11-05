@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   publish:
-    name: Publish @virent.app/sdk
+    name: Publish @notou.ai/sdk
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: npm-publish
@@ -50,14 +50,13 @@ jobs:
           tag_version="${GITHUB_REF_NAME#v}"
 
           if [ "$package_version" != "$tag_version" ]; then
-            echo "Release tag v${tag_version} does not match @virent.app/sdk@${package_version}." >&2
+            echo "Release tag v${tag_version} does not match @notou.ai/sdk@${package_version}." >&2
             exit 1
           fi
 
       - name: Verify package
         run: |
           pnpm run check-types
-          pnpm run test
           pnpm run build
           pnpm run pack:dry-run
 

@@ -1,17 +1,17 @@
-import { createVirentBotTracker, type VirentBotTrackerOptions } from "./server";
+import { createNotouBotTracker, type NotouBotTrackerOptions } from "./server";
 
-export type VirentNextBotProxyOptions = VirentBotTrackerOptions;
+export type NotouNextBotProxyOptions = NotouBotTrackerOptions;
 
-export interface VirentNextFetchEvent {
-	waitUntil(promise: Promise<unknown>): void;
+export interface NotouNextFetchEvent {
+	waitUntil: (promise: Promise<unknown>) => void;
 }
 
-export type VirentNextRequest = Request;
+export type NotouNextRequest = Request;
 
-export const createVirentBotProxy = (options: VirentNextBotProxyOptions) => {
-	const tracker = createVirentBotTracker(options);
+export const createNotouBotProxy = (options: NotouNextBotProxyOptions) => {
+	const tracker = createNotouBotTracker(options, { adapter: "next" });
 
-	return (request: VirentNextRequest, event: VirentNextFetchEvent) => {
+	return (request: NotouNextRequest, event: NotouNextFetchEvent) => {
 		event.waitUntil(
 			tracker
 				.trackRequest(request, {
@@ -25,8 +25,22 @@ export const createVirentBotProxy = (options: VirentNextBotProxyOptions) => {
 	};
 };
 
-export interface VirentAnalyticsProxyOptions {
-	/** Virent origin that serves the script and the ingest API. */
+/** Compose with the application's Node proxy without replacing its response.
+ * A proxy observation precedes rendering, so final response status stays unknown.
+ */
+export const withNotouBotProxy = <TRequest extends Request, TResult>(
+	handler: (request: TRequest, event: NotouNextFetchEvent) => TResult,
+	options: NotouNextBotProxyOptions
+) => {
+	const track = createNotouBotProxy(options);
+	return (request: TRequest, event: NotouNextFetchEvent): TResult => {
+		track(request, event);
+		return handler(request, event);
+	};
+};
+
+export interface NotouAnalyticsProxyOptions {
+	/** Notou AI origin that serves the script and the ingest API. */
 	origin?: string;
 	/** Upstream request timeout in milliseconds. */
 	timeoutMs?: number;
@@ -37,13 +51,13 @@ export interface VirentAnalyticsProxyOptions {
 	trustedProxy?: "development" | "none" | "vercel";
 	/**
 	 * The website's secret key (the same key as the crawler proxy). It lets
-	 * Virent trust the visitor IP and country this proxy forwards; without it,
+	 * Notou AI trust the visitor IP and country this proxy forwards; without it,
 	 * geography reflects your server instead of your visitors.
 	 */
 	writeKey?: string;
 }
 
-const defaultVirentOrigin = "https://virent.app";
+const defaultNotouOrigin = "https://notou.ai";
 const scriptCacheMs = 60 * 60 * 1000;
 const trailingSlashPattern = /\/+$/;
 const scriptPathPattern = /\/script\.js$/;
@@ -55,7 +69,7 @@ const readFirstForwardedAddress = (value: string | null) =>
 
 const getVisitorIpAddress = (
 	headers: Headers,
-	trustedProxy: NonNullable<VirentAnalyticsProxyOptions["trustedProxy"]>
+	trustedProxy: NonNullable<NotouAnalyticsProxyOptions["trustedProxy"]>
 ) => {
 	if (trustedProxy === "vercel") {
 		return readFirstForwardedAddress(headers.get("x-vercel-forwarded-for"));
@@ -75,7 +89,7 @@ const getVisitorIpAddress = (
 const createUpstreamEventHeaders = (
 	request: Request,
 	writeKey: string | undefined,
-	trustedProxy: NonNullable<VirentAnalyticsProxyOptions["trustedProxy"]>
+	trustedProxy: NonNullable<NotouAnalyticsProxyOptions["trustedProxy"]>
 ) => {
 	const headers = new Headers({
 		"Content-Type":
@@ -105,36 +119,36 @@ const createUpstreamEventHeaders = (
 			? request.headers.get("x-vercel-ip-country")?.trim()
 			: null;
 
-	headers.set("x-virent-proxy-key", writeKey);
+	headers.set("x-notou-proxy-key", writeKey);
 
 	if (ipAddress) {
-		headers.set("x-virent-forwarded-for", ipAddress);
+		headers.set("x-notou-forwarded-for", ipAddress);
 	}
 
 	if (country) {
-		headers.set("x-virent-forwarded-country", country);
+		headers.set("x-notou-forwarded-country", country);
 	}
 
 	return headers;
 };
 
 /**
- * First-party analytics: serves the Virent browser script and relays its
+ * First-party analytics: serves the Notou AI browser script and relays its
  * events from your own domain, so privacy tools that block third-party
  * analytics hosts don't drop visits. Mount it on a catch-all route, e.g.
  * `app/vt/[...path]/route.ts`:
  *
- *   export const { GET, POST } = createVirentAnalyticsProxy({
+ *   export const { GET, POST } = createNotouAnalyticsProxy({
  *     trustedProxy: "vercel",
- *     writeKey: process.env.VIRENT_INGEST_SECRET,
+ *     writeKey: process.env.NOTOU_INGEST_SECRET,
  *   });
  *
  * and load `<script src="/vt/script.js" data-api-url="/vt/event" ...>`.
  */
-export const createVirentAnalyticsProxy = (
-	options: VirentAnalyticsProxyOptions = {}
+export const createNotouAnalyticsProxy = (
+	options: NotouAnalyticsProxyOptions = {}
 ) => {
-	const origin = (options.origin ?? defaultVirentOrigin).replace(
+	const origin = (options.origin ?? defaultNotouOrigin).replace(
 		trailingSlashPattern,
 		""
 	);
@@ -203,7 +217,7 @@ export const createVirentAnalyticsProxy = (
 			});
 		} catch {
 			return Response.json(
-				{ error: "Virent is unreachable." },
+				{ error: "Notou AI is unreachable." },
 				{ headers: { "Cache-Control": "no-store" }, status: 502 }
 			);
 		}
