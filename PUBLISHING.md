@@ -12,6 +12,20 @@ export NOTOU_REPO_DIR="$HOME/path/to/notou"
 export NOTOU_SDK_REPO_DIR="$HOME/path/to/notou-sdk"
 ```
 
+The operation methods of `@notou.ai/sdk/api` (`src/api/operations.ts`) are
+generated from the OpenAPI document of the API. Make them again before a
+release, and commit the result:
+
+```bash
+pnpm --filter @notou.ai/sdk run generate:api
+pnpm --filter @notou.ai/sdk run generate:api:check   # fails when the file is stale
+```
+
+The generator builds the document from the operation registry of this
+checkout, the same document `/openapi.json` serves. Pass
+`-- --from=<url or file>` to read it from a running app or a file instead.
+`mirror:public` refuses to sync a stale file.
+
 Do not hand-edit SDK source in the public repository. Generate it from this
 package instead:
 
@@ -58,6 +72,7 @@ npm account policy:
 
 ```bash
 pnpm --filter @notou.ai/sdk check-types
+pnpm --filter @notou.ai/sdk test
 pnpm --filter @notou.ai/sdk build
 pnpm --filter @notou.ai/sdk pack:dry-run
 pnpm --filter @notou.ai/sdk mirror:public
@@ -90,7 +105,7 @@ This starts the GitHub Actions publish workflow, which:
 
 - installs dependencies with pnpm;
 - verifies the tag matches `@notou.ai/sdk@X.Y.Z`;
-- runs `check-types`, `build`, and `pack:dry-run`;
+- runs `check-types`, `test`, `build`, and `pack:dry-run`;
 - runs `npm stage publish --access public --tag latest --provenance`.
 
 ### 4. Manual GitHub approval

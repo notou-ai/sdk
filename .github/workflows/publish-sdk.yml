@@ -57,6 +57,7 @@ jobs:
       - name: Verify package
         run: |
           pnpm run check-types
+          pnpm run test
           pnpm run build
           pnpm run pack:dry-run
 

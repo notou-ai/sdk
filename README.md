@@ -1,12 +1,12 @@
 # @notou.ai/sdk
 
-Notou AI SDK for browser-side human analytics and server-side AI crawler
-analytics.
+Notou AI SDK for browser-side human analytics, server-side AI crawler
+analytics, and a typed client for the Notou AI API.
 
 ## Install
 
 ```bash
-npm install @notou.ai/sdk@^0.2.0
+npm install @notou.ai/sdk@^0.5.0
 ```
 
 Use the documented subpath imports to keep client bundles small:
@@ -14,11 +14,113 @@ Use the documented subpath imports to keep client bundles small:
 - `@notou.ai/sdk/browser` for browser analytics.
 - `@notou.ai/sdk/server` for framework-independent bot tracking.
 - `@notou.ai/sdk/next` for Next.js bot tracking.
+- `@notou.ai/sdk/api` for the typed API client (server-side only).
+
+## API Client
+
+`@notou.ai/sdk/api` calls the Notou AI API from a server, a script or an agent.
+It has no runtime dependency and needs a `fetch` (Node.js 18 and later have
+one).
+
+```ts
+import { createNotouApi, isNotouApiError } from "@notou.ai/sdk/api";
+
+const notou = createNotouApi({ apiKey: process.env.NOTOU_API_KEY });
+
+try {
+	const pages = await notou.analytics.pages({
+		websiteId: "web_...",
+		startAt: "2026-12-01T00:00:00Z",
+		endAt: "2026-12-08T00:00:00Z",
+	});
+	console.log(pages, notou.lastRateLimit());
+} catch (error) {
+	if (isNotouApiError(error)) {
+		// code: a stable code; hint: the next step in one sentence.
+		console.error(error.status, error.code, error.hint, error.requestId);
+	}
+	throw error;
+}
+```
+
+- **Credentials:** `apiKey` (a private API key, `vnt_sk_…`, from
+  Settings › API keys; default `NOTOU_API_KEY`) or `accessToken` (an OAuth
+  access token, or a function that returns a fresh one). `baseUrl` defaults to
+  `NOTOU_API_URL`, then `https://notou.ai`.
+- **Errors:** an error response throws `NotouApiError` with `status`, `code`,
+  `message`, `hint`, `docs`, `requestId`, `next` (machine-readable next steps),
+  `fields` (validation errors) and `details` (extras such as `requiredScope`).
+  No response (a timeout or a network failure) throws
+  `NotouApiConnectionError`.
+- **Retries:** 429, and 500, 502, 503 and 504, are retried twice with backoff
+  (`maxRetries`). `Retry-After` wins; a wait longer than `maxRetryDelayMs`
+  (60 s) throws at once. A write is retried after a failure only when it
+  carries an `Idempotency-Key`.
+- **Idempotency:** every `POST`, `PUT`, `PATCH` and `DELETE` sends an
+  `Idempotency-Key`, the same on each retry. Pass `{ idempotencyKey: "…" }` to
+  choose it, or `false` to send none.
+- **Lists:** `notou.paginate(fetchPage, { items: "prompts" })` yields every
+  item of a cursor list (`nextCursor`).
+- **Jobs:** `notou.waitFor(job, getJob)` polls until the job is done;
+  `notou.runJob({ quote, approve, start, get })` quotes, starts with an
+  idempotency key and waits.
+- **Rate limits:** `notou.lastRateLimit()` returns the limit, the remaining
+  requests and the reset time of the last response.
+- **Any route:** `notou.request({ method, path, query, body })` and
+  `notou.requestWithResponse(...)` (with the status, headers, rate limit and
+  `idempotentReplayed`).
+
+Every call takes a last `options` argument: `signal`, `timeoutMs` (default
+30 s), `maxRetries`, `headers`, `idempotencyKey` and `requestId`.
+
+### Methods
+
+The client has one method for each public operation of the API, generated from
+[`/openapi.json`](https://notou.ai/openapi.json):
+`notou.<resource>.<action>(input, options?)`. The resource and the action are
+the operation's `x-notou-resource` and `x-notou-action` in camelCase, the same
+words as the CLI command `notou <resource> <action>`.
+
+```ts
+const prompts = await notou.prompts.list({ websiteId });
+const topic = await notou.visibilityTopics.create({
+	websiteId,
+	name: "AI visibility tools",
+	targetBrand: "Acme",
+});
+await notou.visibilityTopics.update({ id: topic.id, name: "AI tools" });
+
+for await (const domain of notou.paginate(
+	(cursor) => notou.visibility.citedDomains({ websiteId, cursor }),
+	{ items: "rows" }
+)) {
+	console.log(domain);
+}
+```
+
+- `input` is one object with the path, query, header and body fields together
+  (a header such as `If-Match` is `ifMatch`). Date fields take a string or a
+  `Date`.
+- Every operation has its types: `<OperationId>Input` and
+  `<OperationId>Output` (for example `ListPromptsInput`), and the shared
+  schemas by name (for example `Prompt`). The doc comment of each method gives
+  its summary, what it costs and does not do, its path, `operationId`, scope
+  and write class.
+- A person-only operation (approve, publish, revert) is in the client, but an
+  API key or an OAuth token gets `403` with a link to the page where a person
+  does it.
+- The ingest operations take a website key, not an API key: use
+  `@notou.ai/sdk/server` and `@notou.ai/sdk/browser` for them.
 
 ## Browser Tracking
 
 ```ts
-import { identify, initNotou, trackEvent, trackGoal } from "@notou.ai/sdk/browser";
+import {
+	identify,
+	initNotou,
+	trackEvent,
+	trackGoal,
+} from "@notou.ai/sdk/browser";
 
 initNotou({
 	writeKey: "vha_pk_...",
@@ -97,7 +199,7 @@ Then load the script from that route:
 	data-write-key="vha_pk_..."
 	src="/vt/script.js"
 	strategy="afterInteractive"
-/>
+/>;
 ```
 
 Without a route handler, any reverse proxy can relay `/_vr/js/script.js` and
@@ -122,6 +224,7 @@ middleware or `proxy.ts` rewrites paths (for example locale redirects), exclude
 - `@notou.ai/sdk/server`: framework-independent bot request tracking.
 - `@notou.ai/sdk/next`: Next.js proxy helper for bot tracking and the
   first-party analytics route.
+- `@notou.ai/sdk/api`: the typed Notou AI API client (server-side only).
 
 ## Support
 
@@ -139,8 +242,8 @@ events, identity links, or goals until consent is granted:
 
 ```ts
 const analytics = initNotou({
-  writeKey: "YOUR_PUBLISHABLE_KEY",
-  consent: "pending",
+	writeKey: "YOUR_PUBLISHABLE_KEY",
+	consent: "pending",
 });
 
 // Call from your consent manager after the visitor grants analytics consent.
@@ -204,6 +307,9 @@ that throws on import, so a client bundle that imports them fails instead of
 shipping the secret. Server isolates that also match `browser` (`workerd`,
 `edge-light`) keep resolving the real module, although the crawler adapter is
 only supported on Node.js. Import `@notou.ai/sdk/browser` in client code.
+
+`@notou.ai/sdk/api` carries a private API key or an OAuth token, so its
+`browser` condition resolves to a module that throws on import in the same way.
 
 ### Adapter reporting
 

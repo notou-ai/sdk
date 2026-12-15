@@ -1,6 +1,49 @@
 # Changelog
 
-## 0.4.0 (prepared, not published)
+## 0.5.0 (prepared, not published)
+
+Adds `@notou.ai/sdk/api`, a typed client for the Notou AI API, apart from the
+tracking entry points. The tracking bundles (`browser`, `server`, `next`) do
+not change.
+
+- `createNotouApi({ apiKey | accessToken, baseUrl, fetch, timeoutMs,
+  maxRetries, maxRetryDelayMs, userAgent, headers })`. `apiKey` defaults to
+  `NOTOU_API_KEY` and `baseUrl` to `NOTOU_API_URL`, then `https://notou.ai`.
+  Requests send `User-Agent: notou-sdk/0.5.0`.
+- `NotouApiError` (`status`, `code`, `message`, `hint`, `docs`, `requestId`,
+  `next`, `fields`, `retryAfter`, `details`) for error responses, with a code
+  from the status when the server sends none; `NotouApiConnectionError` for
+  timeouts and network failures.
+- Retries on 429, 500, 502, 503 and 504 with backoff and `Retry-After`; writes
+  are retried after a failure only with an `Idempotency-Key`, which every write
+  sends by default (overridable per call).
+- `paginate` and `paginatePages` for cursor lists, `waitFor` and `runJob` for
+  jobs, `lastRateLimit()` and `parseRateLimit` for rate-limit headers.
+- One method for each public operation of the API, generated from
+  `/openapi.json`: `notou.<resource>.<action>(input, options?)`, with one input
+  object (path, query, header and body fields) and the types
+  `<OperationId>Input` and `<OperationId>Output`. The six analytics reads keep
+  their names (`notou.analytics.overview`, `timeseries`, `traffic`, `pages`,
+  `referrers`, `visitors`). The number of methods grows with the API: the
+  release notes give it when the package is published.
+- A file answer comes back as its bytes: `notou.reports.pdf(…)` returns a
+  `Uint8Array` with the PDF exactly as sent (`DownloadReportPdfOutput`), so
+  `writeFile("report.pdf", pdf)` saves a working file.
+- Server-side only: under the `browser` export condition
+  `@notou.ai/sdk/api` resolves to a module that throws on import.
+- `waitFor` and `runJob` read the state where each job answer keeps it
+  (`status` or `state`, also inside `job` or `run`) and end on `available`,
+  `unavailable` and `capped` too, so a content job, a site audit run or an
+  editorial review no longer waits until the timeout.
+- A write whose body has an `operationKey` (the Content operations) sends it
+  as the `Idempotency-Key`; an `idempotencyKey` that differs from it throws a
+  `TypeError` before the request.
+
+Release order: publish after the Notou AI API contract (errors with `code`,
+`Idempotency-Key` on writes, `RateLimit-*` headers) is on `main`. The client
+also works against today's API, whose errors carry only `error`.
+
+## 0.4.0 (2026-11-05)
 
 Virent is now Notou AI. This is the first release as `@notou.ai/sdk`
 (previously `@virent.app/sdk`), with no compatibility aliases:

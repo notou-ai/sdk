@@ -7,6 +7,8 @@ export default defineConfig({
 	},
 	dts: true,
 	entry: {
+		api: "./src/api/index.ts",
+		"api-server-only": "./src/api-server-only.ts",
 		browser: "./src/browser.ts",
 		index: "./src/index.ts",
 		next: "./src/next.ts",

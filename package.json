@@ -1,13 +1,14 @@
 {
   "name": "@notou.ai/sdk",
-  "version": "0.4.0",
-  "description": "Notou AI browser and server-side analytics SDK.",
+  "version": "0.5.0",
+  "description": "Notou AI browser and server-side analytics SDK, and a typed client for the Notou AI API.",
   "keywords": [
     "analytics",
     "ai",
     "llm",
     "crawler",
-    "notou"
+    "notou",
+    "api-client"
   ],
   "homepage": "https://notou.ai",
   "bugs": {
@@ -19,7 +20,8 @@
   },
   "license": "Apache-2.0",
   "sideEffects": [
-    "./dist/server-only.mjs"
+    "./dist/server-only.mjs",
+    "./dist/api-server-only.mjs"
   ],
   "type": "module",
   "exports": {
@@ -27,6 +29,14 @@
       "types": "./dist/index.d.mts",
       "import": "./dist/index.mjs",
       "default": "./dist/index.mjs"
+    },
+    "./api": {
+      "types": "./dist/api.d.mts",
+      "workerd": "./dist/api.mjs",
+      "edge-light": "./dist/api.mjs",
+      "browser": "./dist/api-server-only.mjs",
+      "import": "./dist/api.mjs",
+      "default": "./dist/api.mjs"
     },
     "./browser": {
       "types": "./dist/browser.d.mts",
@@ -63,11 +73,12 @@
     "build": "tsdown --config tsdown.config.mjs --config-loader native",
     "check-types": "tsc --noEmit",
     "prepack": "pnpm run build",
-    "pack:dry-run": "npm pack --dry-run"
+    "pack:dry-run": "npm pack --dry-run",
+    "test": "tsx --test src/api/*.test.ts"
   },
   "devDependencies": {
-    "@types/node": "^26.6.5",
-    "tsdown": "0.23.1",
+    "@types/node": "^26.6.11",
+    "tsdown": "0.23.7",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   },
