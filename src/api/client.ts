@@ -419,7 +419,7 @@ export const createNotouApiTransport = (
 
 /**
  * How long to wait before retrying an error, or `null` when it is not
- * retried. 429 and `idempotency_in_progress` (the first call with the same key
+ * retried. 429 (except `agent_allowance_reached`) and `idempotency_in_progress` (the first call with the same key
  * still runs) are always retried; 500, 502, 503 and 504 only when the request
  * is a read or carries an `Idempotency-Key`. `Retry-After` wins over backoff.
  */
@@ -429,7 +429,8 @@ const retryDelayMs = (
 	canRetryAfterFailure: boolean
 ): number | null => {
 	const alwaysRetryable =
-		error.status === 429 ||
+		// The monthly agent-call allowance (D-041) resets next month: no retry.
+		(error.status === 429 && error.code !== "agent_allowance_reached") ||
 		(error.status === 409 && error.code === "idempotency_in_progress");
 	const retryable =
 		alwaysRetryable ||

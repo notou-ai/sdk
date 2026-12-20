@@ -22,6 +22,7 @@ export type NotouApiErrorCode =
 	| "idempotency_key_reused"
 	| "idempotency_in_progress"
 	| "rate_limited"
+	| "agent_allowance_reached"
 	| "capacity_reached"
 	| "cap_reached"
 	| "credits_exhausted"

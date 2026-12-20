@@ -1,6 +1,18 @@
 # Changelog
 
-## 0.5.0 (prepared, not published)
+## 0.5.1 (2026-12-19)
+
+- `NotouApiError.code` can be `agent_allowance_reached` (429): the workspace
+  used its monthly agent calls (D-041). The client does not retry it, since the
+  allowance resets next month; other 429s are still retried.
+- Regenerated operations (328, from 323): `notou.agentActivity.get`
+  (`GetAgentActivityOutput`) returns `agentCalls` (`limit`, `used`,
+  `resetsAt`), and the usage kinds include `agent_call`. New methods:
+  `notou.competitors.getReview`, `startReview` and `check`, and
+  `notou.researchPrompts.refreshIdeas` and `dismissIdea`.
+- Requests send `User-Agent: notou-sdk/0.5.1`.
+
+## 0.5.0 (2026-12-15)
 
 Adds `@notou.ai/sdk/api`, a typed client for the Notou AI API, apart from the
 tracking entry points. The tracking bundles (`browser`, `server`, `next`) do
