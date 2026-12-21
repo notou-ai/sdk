@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.6.0 (2026-12-21)
+
+Approving and publishing through the API (decision D-042) and GitHub
+publishing with no browser step. Nothing is published without approval: by a
+person, or by an AI agent that person allowed to approve and publish.
+
+- Approver operations run with an OAuth `accessToken` whose grant holds
+  `approve`, when the member asked for it. An `apiKey` still gets
+  `human_approval_required`; a token without `approve` gets
+  `insufficient_scope` with `details.requiredScope` `approve`. These were
+  person-only before. The 14 operations: `notou.contentArticles.approve`,
+  `notou.contentGithub.checkAccess`, `notou.contentDestinations.change`,
+  `notou.brandProfileReviews.apply`, and `notou.contentPublications`
+  `createPreview`, `approve`, `revoke`, `send`, `cancelSend`, `recover`,
+  `previewRevert`, `approveRevert`, `checkRevert` and `revert`. Their doc
+  comments carry an "Approver (decision D-042)" note, generated from the
+  operation's `x-notou-approver`, in place of "Person only".
+- GitHub steps use the destination's GitHub link, made once by a person in
+  Settings › Publishing, not a member's 8-hour authorization.
+  `notou.contentDestinations.list` and `get` return `githubLink`
+  (`PublishingGitHubLink`: `state` `linked` or `needs_link`, `reason`,
+  `linkedBy`, `linkedAt`, `githubUserId`, `githubLogin`, `repository`,
+  `branch`, `mode`, `authorizationId`). Send `authorizationId` to
+  `notou.contentGithub.checkAccess`.
+- `notou.contentPublications.lifecycle` returns `sentBy` (`app` with its
+  `name`, or `null` for a person's own send, and `member`) on each
+  publication.
+- `notou.feed.get` (`FeedNote`) has the kind `content_published_by_app`: an app
+  sent a publication. A `switch` over `kind` that checks it is exhaustive needs
+  the new case: that is why this is a minor release.
+- Operation descriptions say the new rules (no 8-hour authorization, who may
+  approve). The number of methods does not change (328).
+- Operation descriptions are more specific: each says what it reads or
+  changes, what it costs, and which error hints to expect.
+- Requests send `User-Agent: notou-sdk/0.6.0`.
+
 ## 0.5.1 (2026-12-19)
 
 - `NotouApiError.code` can be `agent_allowance_reached` (429): the workspace

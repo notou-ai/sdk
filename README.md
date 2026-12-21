@@ -6,7 +6,7 @@ analytics, and a typed client for the Notou AI API.
 ## Install
 
 ```bash
-npm install @notou.ai/sdk@^0.5.1
+npm install @notou.ai/sdk@^0.6.0
 ```
 
 Use the documented subpath imports to keep client bundles small:
@@ -106,9 +106,19 @@ for await (const domain of notou.paginate(
   schemas by name (for example `Prompt`). The doc comment of each method gives
   its summary, what it costs and does not do, its path, `operationId`, scope
   and write class.
-- A person-only operation (approve, publish, revert) is in the client, but an
-  API key or an OAuth token gets `403` with a link to the page where a person
-  does it.
+- An approver operation (approve, publish, revert, the publishing
+  destination; decision D-042) runs with an OAuth `accessToken` whose grant
+  holds `approve`, when the member asked for it. An API key gets `403`
+  `human_approval_required` with a link to the page where a person does it; a
+  token without `approve` gets `insufficient_scope` with `requiredScope`
+  `approve`. The doc comment of each such method has an "Approver (decision
+  D-042)" note. A person-only operation (linking GitHub,
+  billing) answers every key and token with that link.
+- GitHub publishing: `notou.contentDestinations.list` returns each
+  destination's `githubLink` (`state`, `reason`, `authorizationId`, who linked,
+  the GitHub account, repository, branch and mode), and
+  `notou.contentPublications.lifecycle` returns `sentBy` (`app`, `member`) for
+  each publication.
 - The ingest operations take a website key, not an API key: use
   `@notou.ai/sdk/server` and `@notou.ai/sdk/browser` for them.
 

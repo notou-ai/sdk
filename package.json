@@ -1,6 +1,6 @@
 {
   "name": "@notou.ai/sdk",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Notou AI browser and server-side analytics SDK, and a typed client for the Notou AI API.",
   "keywords": [
     "analytics",
