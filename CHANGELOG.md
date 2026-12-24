@@ -1,5 +1,58 @@
 # Changelog
 
+## 0.7.0 (2026-12-24)
+
+Safer paid drafts, crawler days in your time zone, and fuller types. There is
+no new method. Some types changed, so type-check your code after the update.
+
+Changes that can need an edit:
+
+- `notou.contentArticles.generate` is refused (409, `error`:
+  `article_draft_exists`, with the `jobId`) when the saved version already has
+  a full draft that is being written, paused, or finished and not applied.
+  Send `confirmAnotherDraft: true` to pay for another one.
+- A content gap has one opportunity, over the answers of all its engines, where
+  it had one for each engine. `notou.contentOpportunities.list` gives each item
+  its `engines` and the list its `total`; `engine` is `null` when an opportunity
+  has several. Older ids still read, and `get` splits each engine's `answers`
+  into `brandAnswers` and `competitorAnswers`.
+- `notou.feed.get` (`FeedNote`) has the kind `content_reverted_by_app`: an app
+  opened a revert pull request. A `switch` over `kind` that checks it is
+  exhaustive needs the new case.
+- `notou.prompts.getVisibility` (`PromptVisibility`) has real types where it had
+  `Record<string, unknown>`: `google` is a `GooglePromptCheck`, and
+  `recommendations` and `runs` name their fields.
+- `controlScope` on `ActionMeasurement` is `none`, `site` or `topic`, and the
+  plan's `provider` in the credit balance is `manual`, `partner` or `stripe`.
+  Both were `string`. The values are the same.
+- Types now name fields that the API already returned: `aiSessions` and
+  `searchSessions` on `AnalyticsTimeseriesRow`, `aiVisitors` on
+  `AnalyticsPageRow`, and one fixed `source` for each channel of
+  `OnboardingInstallationStatus`. Code that builds these types by hand must
+  add them.
+
+New in the answers:
+
+- Crawler reads take `timezone`: an IANA time zone for their day buckets.
+  Without it the days are UTC, as before.
+- `notou.agencyClients.list` gives each client `planAvailable`, and its score
+  `available`. `false` means the value could not be read this time: a `null`
+  plan or score then does not mean "none". One unread client no longer fails
+  the whole list.
+- `notou.promptRuns.get` returns `diff.changes` (codes with counts, type
+  `PromptRunComparison`) and `diffUnavailableCode`. The English sentences stay.
+- `notou.contentJobs.list` and `get` say what a job is for: `kind` and
+  `subject` (the article or the opportunity, with its title).
+- `notou.googleSearches.list` and `get` have `newestCheck`: the day of the
+  newest check and whether it completed, failed or still runs. When it is not
+  `completed`, the position and the AI Overview are from an older check. Each
+  row of `list` also has `measuredOn`, the day its figures are from.
+- `githubLink.githubLogin` of `notou.contentDestinations.list` and `get` is the
+  login GitHub gave when the link was made or last checked. It is `null` on an
+  older link until its next `notou.contentGithub.checkAccess`.
+- `notou.googleConnection.connect` returns to the brand's Integrations settings
+  when you send no `returnTo`. It returned to `/`.
+
 ## 0.6.0 (2026-12-21)
 
 Approving and publishing through the API (decision D-042) and GitHub

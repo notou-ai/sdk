@@ -6,7 +6,7 @@ analytics, and a typed client for the Notou AI API.
 ## Install
 
 ```bash
-npm install @notou.ai/sdk@^0.6.0
+npm install @notou.ai/sdk@^0.7.0
 ```
 
 Use the documented subpath imports to keep client bundles small:
